@@ -33,7 +33,7 @@ only the happy path:
 | Fixture row | Exercises |
 |---|---|
 | a `checkbox` xProfile field with multi-values | BP checkbox -> BN `multiselect`; the 0/25 loss |
-| a group slugged `joined` | `SpaceService::RESERVED_SLUGS` - `unique_slug()` does not check it, so `create()` refuses the space |
+| a group slugged `joined` | a reserved Space address: it must arrive as `joined-2`, with its members and posts |
 | activities inside private + hidden groups | a group post must never land at `space_id = 0` (the global feed) |
 | comments on an `activity_update` root | must all migrate |
 | comments on a `new_member` root | the posts query only takes `activity_update`, so these are dropped uncounted |

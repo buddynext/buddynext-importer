@@ -125,7 +125,7 @@ case "${1:-all}" in
 	target-on)
 		echo "Deactivating the source platform and activating BuddyNext + the importer."
 		$DC exec -T wp php -d memory_limit=1024M /usr/local/bin/wp --allow-root --path=/var/www/html plugin deactivate buddyboss-platform buddypress 2>/dev/null || true
-		$DC exec -T wp php -d memory_limit=1024M /usr/local/bin/wp --allow-root --path=/var/www/html plugin activate buddynext buddynext-pro wpmediaverse jetonomy buddynext-importer
+		$DC exec -T wp php -d memory_limit=1024M /usr/local/bin/wp --allow-root --path=/var/www/html plugin activate wpmediaverse jetonomy buddynext buddynext-pro buddynext-importer
 		exit 0
 		;;
 	migrate)
@@ -183,7 +183,7 @@ echo "== activating the target stack =="
 # BuddyNext writes through its own service API, so it has to be active. The
 # addons are optional: without WPMediaVerse there are no DMs or media to import,
 # without Jetonomy no forums - the importer skips those domains by design.
-$WP plugin activate buddynext wpmediaverse jetonomy buddynext-importer || true
+$WP plugin activate wpmediaverse jetonomy buddynext buddynext-importer || true
 
 if [ "$MIGRATE" = "no" ]; then
 	exit 0
