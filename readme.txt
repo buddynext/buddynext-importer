@@ -58,6 +58,10 @@ skipped silently.
 
 == Changelog ==
 
+= 1.2.1 - December 2026 =
+
+* Fix      - A group whose address BuddyNext keeps for itself, such as "joined", arrives as joined-2 with its members and posts instead of being left out.
+
 = 1.2.0 - November 2026 =
 
 Bring a PeepSo community across, with every original date kept and no email sent during the run.
@@ -82,7 +86,6 @@ Bring a PeepSo community across, with every original date kept and no email sent
 * Fix      - A migrated video keeps the preview image the member already had.
 * Fix      - Avatars and cover images migrate on hosts using Imagick.
 * Fix      - Photo posts from rtMedia no longer arrive with blank lines and the file name in the body.
-* Fix      - A group whose address BuddyNext keeps for itself, such as "joined", arrives as joined-2 with its members and posts instead of being left out.
 * Security - Member profile values are decoded without building PHP objects.
 * Compat   - Requires BuddyNext 1.2.8 and WPMediaVerse 2.6.3 or newer, which keep each record's original date. Install those updates first.
 
