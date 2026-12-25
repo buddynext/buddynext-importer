@@ -58,6 +58,10 @@ skipped silently.
 
 == Changelog ==
 
+= 1.2.1 - December 2026 =
+
+* Fix      - A group whose address BuddyNext keeps for itself, such as "joined", arrives as joined-2 with its members and posts instead of being left out.
+
 = 1.2.0 - November 2026 =
 
 Bring a PeepSo community across, with every original date kept and no email sent during the run.

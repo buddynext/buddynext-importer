@@ -346,8 +346,9 @@ final class SpaceWriter {
 	}
 
 	/**
-	 * Produce a slug that does not collide with an existing space. create() rejects
-	 * a duplicate slug, so on collision a numeric suffix is appended.
+	 * Produce a slug that does not collide with an existing space or a reserved
+	 * address ("joined", "mine"). create() rejects both, and the group's members and
+	 * posts would be lost with it, so on collision a numeric suffix is appended.
 	 *
 	 * @param string $slug Preferred slug.
 	 * @param string $name Fallback source for the slug.
@@ -360,7 +361,7 @@ final class SpaceWriter {
 
 		$candidate = $base;
 		$suffix    = 2;
-		while ( $this->slug_exists( $candidate ) ) {
+		while ( \BuddyNext\Spaces\SpaceService::is_reserved_slug( $candidate ) || $this->slug_exists( $candidate ) ) {
 			$candidate = $base . '-' . $suffix;
 			++$suffix;
 		}

@@ -31,7 +31,7 @@ for c in xprofile groups activity friends messages notifications settings; do
 done
 
 echo "== target stack =="
-$WP plugin activate buddynext wpmediaverse jetonomy buddynext-importer 2>&1 | tail -2
+$WP plugin activate wpmediaverse jetonomy buddynext buddynext-importer 2>&1 | tail -2
 
 # Permalinks, so BuddyPress and BuddyNext screens resolve rather than 404.
 $WP rewrite structure '/%postname%/' --hard >/dev/null 2>&1 || true
