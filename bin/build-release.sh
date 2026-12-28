@@ -21,7 +21,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SLUG="buddynext-importer"
 VERSION="$(grep -m1 'Version:' buddynext-importer.php | sed -E 's/.*Version:[[:space:]]*//' | tr -d ' \r')"
-DIST="${1:-$HOME/Documents/work-artifacts/scratch}"
+DIST="${1:-$HOME/work-artifacts/scratch}"
 
 # The zip is NAMED from the working tree but FILLED from `git archive HEAD`
 # (step 1). An uncommitted version bump therefore produces a zip called 1.1.0
