@@ -11,6 +11,7 @@ declare( strict_types=1 );
 namespace BuddyNextImporter\Source\PeepSo;
 
 use BuddyNextImporter\Source\SourceAdapter;
+use BuddyNextImporter\Source\TableCheck;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,6 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * Reads a PeepSo community from the local database.
  */
 final class PeepSoAdapter implements SourceAdapter {
+
+	use TableCheck;
 
 	/**
 	 * Activity modules whose root rows become posts.
@@ -113,7 +116,7 @@ final class PeepSoAdapter implements SourceAdapter {
 			'friendships'                  => $this->count_sql( "SELECT COUNT(*) FROM {$this->t( 'peepso_friends' )}" ) + $this->count_sql( "SELECT COUNT(*) FROM {$this->t( 'peepso_friend_requests' )}" ),
 			'follows'                      => $this->follow_count(),
 			'blocks'                       => $this->count_sql( "SELECT COUNT(*) FROM {$this->t( 'peepso_blocks' )}" ),
-			'bookmarks'                    => $this->table_exists( 'peepso_saved_posts' ) ? $this->count_sql( "SELECT COUNT(*) FROM {$this->t( 'peepso_saved_posts' )}" ) : 0,
+			'bookmarks'                    => $this->count_sql( "SELECT COUNT(*) FROM {$this->t( 'peepso_saved_posts' )}" ),
 			'forums'                       => 0,
 			'forum_topics'                 => 0,
 			'forum_replies'                => 0,
@@ -512,7 +515,8 @@ final class PeepSoAdapter implements SourceAdapter {
 	}
 
 	/**
-	 * A group's members, keyset-paginated by membership row id.
+	 * A group's or page's members, keyset-paginated by membership row id. The
+	 * owner is the space creator, so they are not also written as a member.
 	 *
 	 * @param int $group_id Source group id.
 	 * @param int $after    Exclusive lower-bound membership row id.
@@ -522,16 +526,12 @@ final class PeepSoAdapter implements SourceAdapter {
 	public function group_members( int $group_id, int $after, int $limit ): array {
 		global $wpdb;
 
-		if ( 'peepso-page' === get_post_type( $group_id ) ) {
-			return $this->page_members( $group_id, $after, $limit );
-		}
-
-		$table = $this->t( 'peepso_group_members' );
+		list( $table, $p, $parent ) = $this->member_table( $group_id );
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT gm_id, gm_user_id, gm_user_status, UNIX_TIMESTAMP(gm_joined) AS gm_joined FROM `{$table}` WHERE gm_group_id = %d AND gm_id > %d AND gm_user_status <> 'member_owner' ORDER BY gm_id ASC LIMIT %d",
+				"SELECT {$p}_id AS row_id, {$p}_user_id AS user_id, {$p}_user_status AS status, UNIX_TIMESTAMP({$p}_joined) AS joined FROM `{$table}` WHERE {$parent} = %d AND {$p}_id > %d AND {$p}_user_status <> 'member_owner' ORDER BY {$p}_id ASC LIMIT %d",
 				$group_id,
 				$after,
 				$limit
@@ -542,15 +542,15 @@ final class PeepSoAdapter implements SourceAdapter {
 
 		$members = array();
 		foreach ( (array) $rows as $row ) {
-			$status    = (string) $row['gm_user_status'];
+			$status    = (string) $row['status'];
 			$members[] = array(
-				'row_id'       => (int) $row['gm_id'],
-				'user_id'      => (int) $row['gm_user_id'],
+				'row_id'       => (int) $row['row_id'],
+				'user_id'      => (int) $row['user_id'],
 				'is_admin'     => 0,
 				'is_mod'       => in_array( $status, array( 'member_moderator', 'member_manager' ), true ) ? 1 : 0,
 				'is_confirmed' => in_array( $status, array( 'pending_user', 'pending_admin' ), true ) ? 0 : 1,
 				'is_banned'    => 'banned' === $status ? 1 : 0,
-				'date_created' => self::utc_from_unix( $row['gm_joined'] ),
+				'date_created' => self::utc_from_unix( $row['joined'] ),
 			);
 		}
 
@@ -558,46 +558,15 @@ final class PeepSoAdapter implements SourceAdapter {
 	}
 
 	/**
-	 * Page members use the same roles as group members. The owner is the
-	 * space creator, so they are not also written as a member.
+	 * Where a group or a page keeps its members. Both use the same columns and roles, under another prefix.
 	 *
-	 * @param int $page_id Source page id.
-	 * @param int $after   Exclusive lower-bound membership row id.
-	 * @param int $limit   Batch size.
-	 * @return array<int,array<string,int|string>>
+	 * @param int $group_id Source group or page id.
+	 * @return array{0:string,1:string,2:string} Table, column prefix, and the column holding the group or page id.
 	 */
-	private function page_members( int $page_id, int $after, int $limit ): array {
-		global $wpdb;
-
-		$table = $this->t( 'peepso_page_members' );
-
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT pm_id, pm_user_id, pm_user_status, UNIX_TIMESTAMP(pm_joined) AS pm_joined FROM `{$table}` WHERE pm_page_id = %d AND pm_id > %d AND pm_user_status <> 'member_owner' ORDER BY pm_id ASC LIMIT %d",
-				$page_id,
-				$after,
-				$limit
-			),
-			ARRAY_A
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-
-		$members = array();
-		foreach ( (array) $rows as $row ) {
-			$status    = (string) $row['pm_user_status'];
-			$members[] = array(
-				'row_id'       => (int) $row['pm_id'],
-				'user_id'      => (int) $row['pm_user_id'],
-				'is_admin'     => 0,
-				'is_mod'       => in_array( $status, array( 'member_moderator', 'member_manager' ), true ) ? 1 : 0,
-				'is_confirmed' => in_array( $status, array( 'pending_user', 'pending_admin' ), true ) ? 0 : 1,
-				'is_banned'    => 'banned' === $status ? 1 : 0,
-				'date_created' => self::utc_from_unix( $row['pm_joined'] ),
-			);
-		}
-
-		return $members;
+	private function member_table( int $group_id ): array {
+		return 'peepso-page' === get_post_type( $group_id )
+			? array( $this->t( 'peepso_page_members' ), 'pm', 'pm_page_id' )
+			: array( $this->t( 'peepso_group_members' ), 'gm', 'gm_group_id' );
 	}
 
 	/**
@@ -1990,18 +1959,10 @@ final class PeepSoAdapter implements SourceAdapter {
 	private function group_owner( int $group_id, int $fallback ): int {
 		global $wpdb;
 
-		if ( 'peepso-page' === get_post_type( $group_id ) ) {
-			$table = $this->t( 'peepso_page_members' );
-			// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
-			$owner = $wpdb->get_var( $wpdb->prepare( "SELECT pm_user_id FROM `{$table}` WHERE pm_page_id = %d AND pm_user_status = 'member_owner' LIMIT 1", $group_id ) );
-			// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			return $owner ? (int) $owner : $fallback;
-		}
-
-		$table = $this->t( 'peepso_group_members' );
+		list( $table, $p, $parent ) = $this->member_table( $group_id );
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
-		$owner = $wpdb->get_var( $wpdb->prepare( "SELECT gm_user_id FROM `{$table}` WHERE gm_group_id = %d AND gm_user_status = 'member_owner' LIMIT 1", $group_id ) );
+		$owner = $wpdb->get_var( $wpdb->prepare( "SELECT {$p}_user_id FROM `{$table}` WHERE {$parent} = %d AND {$p}_user_status = 'member_owner' LIMIT 1", $group_id ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		return $owner ? (int) $owner : $fallback;
@@ -2377,20 +2338,5 @@ final class PeepSoAdapter implements SourceAdapter {
 	private function t( string $name ): string {
 		global $wpdb;
 		return $wpdb->prefix . $name;
-	}
-
-	/**
-	 * Whether a PeepSo table exists on this site.
-	 *
-	 * @param string $name Table name without the prefix.
-	 * @return bool True when the table exists.
-	 */
-	private function table_exists( string $name ): bool {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->prefix . $name ) );
-
-		return is_string( $found ) && '' !== $found;
 	}
 }

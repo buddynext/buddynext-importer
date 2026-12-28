@@ -29,6 +29,35 @@ final class ImportMode {
 	private static bool $active = false;
 
 	/**
+	 * Write one batch of source rows, counting what was written and why the rest was not.
+	 *
+	 * @param array<int,array<string,mixed>> $rows  Source rows, each with its source_id.
+	 * @param int                            $after Cursor the batch was read from.
+	 * @param string                         $key   Name of the written count in the result.
+	 * @param callable                       $write Writes one row; returns '' when written, else the skip reason.
+	 * @return array<string,mixed> last, fetched, the written count under $key, and skipped.
+	 */
+	public static function batch( array $rows, int $after, string $key, callable $write ): array {
+		$written = 0;
+		$skipped = array();
+		foreach ( $rows as $row ) {
+			$after  = max( $after, (int) $row['source_id'] );
+			$reason = $write( $row );
+			if ( '' === $reason ) {
+				++$written;
+			} else {
+				$skipped[ $reason ] = ( $skipped[ $reason ] ?? 0 ) + 1;
+			}
+		}
+		return array(
+			'last'    => $after,
+			'fetched' => count( $rows ),
+			$key      => $written,
+			'skipped' => $skipped,
+		);
+	}
+
+	/**
 	 * Whether import mode is on.
 	 */
 	public static function is_active(): bool {

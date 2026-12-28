@@ -1570,7 +1570,7 @@ final class MigrateCommand {
 	 */
 	private function report_comment_roots( string $source ): void {
 		$adapter = AdapterRegistry::get( $source );
-		if ( null === $adapter || ! method_exists( $adapter, 'comment_root_types' ) ) {
+		if ( null === $adapter ) {
 			return;
 		}
 

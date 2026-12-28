@@ -107,19 +107,17 @@ final class VerifyService {
 		$blocked = array();
 		$total   = 0;
 
-		if ( method_exists( $adapter, 'comment_root_types' ) ) {
-			foreach ( $adapter->comment_root_types() as $row ) {
-				if ( ! $row['importable'] ) {
-					$blocked[] = array(
-						'reason' => sprintf(
-							/* translators: %s: source activity type. */
-							__( 'comments on a %s activity - a system notice the importer does not carry, so there is no post to attach them to', 'buddynext-importer' ),
-							(string) $row['type']
-						),
-						'rows'   => (int) $row['comments'],
-					);
-					$total    += (int) $row['comments'];
-				}
+		foreach ( $adapter->comment_root_types() as $row ) {
+			if ( ! $row['importable'] ) {
+				$blocked[] = array(
+					'reason' => sprintf(
+						/* translators: %s: source activity type. */
+						__( 'comments on a %s activity - a system notice the importer does not carry, so there is no post to attach them to', 'buddynext-importer' ),
+						(string) $row['type']
+					),
+					'rows'   => (int) $row['comments'],
+				);
+				$total    += (int) $row['comments'];
 			}
 		}
 

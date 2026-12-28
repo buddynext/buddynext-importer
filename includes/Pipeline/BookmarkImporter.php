@@ -88,28 +88,6 @@ final class BookmarkImporter {
 	 * @return array{last:int,fetched:int,bookmarks:int,skipped:array<string,int>}
 	 */
 	public function import_batch( int $after, int $limit ): array {
-		$rows      = $this->adapter->bookmarks( $after, $limit );
-		$bookmarks = 0;
-		$skipped   = array();
-		$last      = $after;
-
-		foreach ( $rows as $row ) {
-			$last   = max( $last, (int) $row['source_id'] );
-			$reason = $this->writer->import_bookmark( $row );
-
-			if ( '' === $reason ) {
-				++$bookmarks;
-				continue;
-			}
-
-			$skipped[ $reason ] = ( $skipped[ $reason ] ?? 0 ) + 1;
-		}
-
-		return array(
-			'last'      => $last,
-			'fetched'   => count( $rows ),
-			'bookmarks' => $bookmarks,
-			'skipped'   => $skipped,
-		);
+		return ImportMode::batch( $this->adapter->bookmarks( $after, $limit ), $after, 'bookmarks', array( $this->writer, 'import_bookmark' ) );
 	}
 }

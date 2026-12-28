@@ -70,28 +70,6 @@ final class BlockImporter {
 	 * @return array{last:int,fetched:int,blocks:int,skipped:array<string,int>}
 	 */
 	public function import_batch( int $after, int $limit ): array {
-		$rows    = $this->adapter->blocks( $after, $limit );
-		$blocks  = 0;
-		$skipped = array();
-		$last    = $after;
-
-		foreach ( $rows as $row ) {
-			$last   = max( $last, (int) $row['source_id'] );
-			$reason = $this->writer->import_block( $row );
-
-			if ( '' === $reason ) {
-				++$blocks;
-				continue;
-			}
-
-			$skipped[ $reason ] = ( $skipped[ $reason ] ?? 0 ) + 1;
-		}
-
-		return array(
-			'last'    => $last,
-			'fetched' => count( $rows ),
-			'blocks'  => $blocks,
-			'skipped' => $skipped,
-		);
+		return ImportMode::batch( $this->adapter->blocks( $after, $limit ), $after, 'blocks', array( $this->writer, 'import_block' ) );
 	}
 }

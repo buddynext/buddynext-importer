@@ -3,7 +3,7 @@ Contributors: wbcomdesigns
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 
 Move an existing BuddyPress, BuddyBoss or PeepSo community into BuddyNext, then remove this plugin.
@@ -61,6 +61,8 @@ skipped silently.
 = 1.2.1 - December 2026 =
 
 * Fix      - A group whose address BuddyNext keeps for itself, such as "joined", arrives as joined-2 with its members and posts instead of being left out.
+* Fix      - A member with hundreds of posts or comments is imported in full, whatever posting limits BuddyNext or BuddyNext Pro has set.
+* Improve  - PeepSo: checking and counting the source site needs fewer database queries.
 
 = 1.2.0 - November 2026 =
 

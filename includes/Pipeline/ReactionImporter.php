@@ -80,28 +80,6 @@ final class ReactionImporter {
 	 * @return array{last:int,fetched:int,reactions:int,skipped:array<string,int>}
 	 */
 	public function import_batch( int $after, int $limit ): array {
-		$rows      = $this->adapter->reactions( $after, $limit );
-		$reactions = 0;
-		$skipped   = array();
-		$last      = $after;
-
-		foreach ( $rows as $row ) {
-			$last   = max( $last, (int) $row['source_id'] );
-			$reason = $this->writer->import_reaction( $row );
-
-			if ( '' === $reason ) {
-				++$reactions;
-				continue;
-			}
-
-			$skipped[ $reason ] = ( $skipped[ $reason ] ?? 0 ) + 1;
-		}
-
-		return array(
-			'last'      => $last,
-			'fetched'   => count( $rows ),
-			'reactions' => $reactions,
-			'skipped'   => $skipped,
-		);
+		return ImportMode::batch( $this->adapter->reactions( $after, $limit ), $after, 'reactions', array( $this->writer, 'import_reaction' ) );
 	}
 }

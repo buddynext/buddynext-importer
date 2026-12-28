@@ -305,7 +305,7 @@ final class ProgressController {
 				// Content the migration cannot carry, declared BEFORE it runs.
 				// Discovering it afterwards is how "comments are short" became a
 				// bug report instead of a decision.
-				'comment_roots' => method_exists( $adapter, 'comment_root_types' ) ? $adapter->comment_root_types() : array(),
+				'comment_roots' => $adapter->comment_root_types(),
 				// Content the source holds that no step reads. Surfaced BEFORE a
 				// run because it can never appear as a shortfall afterwards -
 				// nothing counts it, so nothing can report it missing.

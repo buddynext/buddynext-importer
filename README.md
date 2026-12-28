@@ -83,7 +83,7 @@ If you skip straight to production and the result is wrong, the fix is a databas
 restore. There is no undo button in this plugin, and adding one is not on the
 roadmap - a migration touches too many services to unwind safely.
 
-**Current version: 1.2.0** - see [readme.txt](readme.txt) for the changelog.
+**Current version: 1.2.1** - see [readme.txt](readme.txt) for the changelog.
 
 ## Supported sources
 

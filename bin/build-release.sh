@@ -198,7 +198,19 @@ echo "package: $(find "$STAGE" -type f | wc -l | tr -d ' ') file(s), no fixture 
 mkdir -p "$DIST"
 ZIP="$DIST/$SLUG-$VERSION.zip"
 rm -f "$ZIP"
-( cd "$TMP" && zip -rqX "$ZIP" "$SLUG" -x '*.DS_Store' )
+# Every entry compressed. The zip tool stores tiny files as they are, and an upload firewall blocks a zip with readable PHP.
+( cd "$TMP" && python3 -I -c '
+import os, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in sorted(os.walk(sys.argv[2])):
+        for name in sorted(files):
+            if name != ".DS_Store":
+                z.write(os.path.join(root, name))
+' "$ZIP" "$SLUG" )
+if LC_ALL=C grep -aq '<?php' "$ZIP"; then
+	echo "build FAILED: readable PHP in the zip, the store upload would be blocked." >&2
+	exit 1
+fi
 rm -rf "$TMP"
 
 echo "built: $ZIP ($(du -h "$ZIP" | cut -f1))"
