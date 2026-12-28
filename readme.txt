@@ -62,6 +62,9 @@ skipped silently.
 
 * Fix      - A group whose address BuddyNext keeps for itself, such as "joined", arrives as joined-2 with its members and posts instead of being left out.
 * Fix      - A member with hundreds of posts or comments is imported in full, whatever posting limits BuddyNext or BuddyNext Pro has set.
+* Fix      - PeepSo without the Friends add-on: follows arrive. They were left out, and the source counts could fail to load on a site that shows errors.
+* Fix      - PeepSo: no warning about comments that cannot be migrated when there are none.
+* Fix      - The notes under What was imported describe the last run; they added up over every run.
 * Improve  - PeepSo: checking and counting the source site needs fewer database queries.
 
 = 1.2.0 - November 2026 =

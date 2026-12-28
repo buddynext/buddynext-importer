@@ -605,6 +605,10 @@ final class PeepSoAdapter implements SourceAdapter {
 	public function group_type_map( array $group_ids ): array {
 		global $wpdb;
 
+		if ( ! $this->table_exists( 'peepso_group_categories' ) ) {
+			return array();
+		}
+
 		$group_ids = array_values( array_filter( array_map( 'intval', $group_ids ) ) );
 		if ( array() === $group_ids ) {
 			return array();
@@ -893,6 +897,10 @@ final class PeepSoAdapter implements SourceAdapter {
 	public function friendships( int $after, int $limit ): array {
 		global $wpdb;
 
+		if ( ! $this->table_exists( 'peepso_friends' ) ) {
+			return array();
+		}
+
 		$friends  = $this->t( 'peepso_friends' );
 		$requests = $this->t( 'peepso_friend_requests' );
 
@@ -945,20 +953,22 @@ final class PeepSoAdapter implements SourceAdapter {
 	public function follows( int $after, int $limit ): array {
 		global $wpdb;
 
-		$follows  = $this->t( 'peepso_user_followers' );
-		$requests = $this->t( 'peepso_friend_requests' );
+		$follows = $this->t( 'peepso_user_followers' );
+		// A friend request also writes a follower row. That is not a follow. Only the Friends add-on has the table.
+		$not_request = $this->table_exists( 'peepso_friend_requests' )
+			? "AND NOT EXISTS (
+						SELECT 1 FROM `{$this->t( 'peepso_friend_requests' )}` r
+						WHERE r.freq_user_id = f.uf_active_user_id AND r.freq_friend_id = f.uf_passive_user_id
+					)"
+			: '';
 
-		// A friend request also writes a follower row. That is not a follow.
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT uf_id, uf_active_user_id, uf_passive_user_id
 				FROM `{$follows}` f
 				WHERE f.uf_follow = 1 AND f.uf_id > %d
-					AND NOT EXISTS (
-						SELECT 1 FROM `{$requests}` r
-						WHERE r.freq_user_id = f.uf_active_user_id AND r.freq_friend_id = f.uf_passive_user_id
-					)
+					{$not_request}
 				ORDER BY uf_id ASC LIMIT %d",
 				$after,
 				$limit
@@ -1025,6 +1035,10 @@ final class PeepSoAdapter implements SourceAdapter {
 	 */
 	public function reactions( int $after, int $limit ): array {
 		global $wpdb;
+
+		if ( ! $this->table_exists( 'peepso_reactions' ) ) {
+			return array();
+		}
 
 		$table = $this->t( 'peepso_reactions' );
 
@@ -1243,6 +1257,10 @@ final class PeepSoAdapter implements SourceAdapter {
 	public function media_albums( int $after, int $limit ): array {
 		global $wpdb;
 
+		if ( ! $this->table_exists( 'peepso_photos_album' ) ) {
+			return array();
+		}
+
 		$table = $this->t( 'peepso_photos_album' );
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
@@ -1389,18 +1407,21 @@ final class PeepSoAdapter implements SourceAdapter {
 			}
 		}
 
-		return array(
+		$types = array(
 			array(
 				'type'       => 'post',
 				'comments'   => $importable,
 				'importable' => true,
 			),
-			array(
+		);
+		if ( $not > 0 ) { // The screen warns about every row that is not importable.
+			$types[] = array(
 				'type'       => 'other',
 				'comments'   => $not,
 				'importable' => false,
-			),
-		);
+			);
+		}
+		return $types;
 	}
 
 	/**
@@ -1503,7 +1524,7 @@ final class PeepSoAdapter implements SourceAdapter {
 		$missing = 0;
 		global $wpdb;
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
-		$names = $wpdb->get_col( "SELECT pho_file_name FROM {$this->t( 'peepso_photos' )}" );
+		$names = $photos > 0 ? $wpdb->get_col( "SELECT pho_file_name FROM {$this->t( 'peepso_photos' )}" ) : array();
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		foreach ( (array) $names as $name ) {
 			if ( '' === $this->file_for( (string) $name ) ) {
@@ -1557,7 +1578,7 @@ final class PeepSoAdapter implements SourceAdapter {
 		$files = array();
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
-		$photos = $wpdb->get_results( "SELECT pho_id, pho_post_id, pho_file_name FROM {$this->t( 'peepso_photos' )} WHERE pho_post_id IN ({$in})", ARRAY_A );
+		$photos = $this->table_exists( 'peepso_photos' ) ? $wpdb->get_results( "SELECT pho_id, pho_post_id, pho_file_name FROM {$this->t( 'peepso_photos' )} WHERE pho_post_id IN ({$in})", ARRAY_A ) : array();
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		foreach ( (array) $photos as $photo ) {
 			$path = $this->file_for( (string) $photo['pho_file_name'] );
@@ -1572,7 +1593,7 @@ final class PeepSoAdapter implements SourceAdapter {
 		}
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Interpolated parts are fixed in code (prefixed table names, the integer POST_MODULES list, intval'd ids, fixed SQL clauses); every value is bound.
-		$videos = $wpdb->get_results( "SELECT vid_id, vid_post_id, vid_url, vid_stored FROM {$this->t( 'peepso_videos' )} WHERE vid_stored = 1 AND vid_post_id IN ({$in})", ARRAY_A );
+		$videos = $this->table_exists( 'peepso_videos' ) ? $wpdb->get_results( "SELECT vid_id, vid_post_id, vid_url, vid_stored FROM {$this->t( 'peepso_videos' )} WHERE vid_stored = 1 AND vid_post_id IN ({$in})", ARRAY_A ) : array();
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		foreach ( (array) $videos as $video ) {
 			$post_id = (int) $video['vid_post_id'];
@@ -1600,6 +1621,10 @@ final class PeepSoAdapter implements SourceAdapter {
 	 */
 	private function photo_rows( int $after, int $limit, bool $in_album ): array {
 		global $wpdb;
+
+		if ( ! $this->table_exists( 'peepso_photos' ) ) {
+			return array();
+		}
 
 		$album = $in_album ? 'al.pho_system_album = 0 AND ph.pho_album_id > 0' : 'ph.pho_album_id = 0';
 
@@ -1912,6 +1937,10 @@ final class PeepSoAdapter implements SourceAdapter {
 	 */
 	private function external_video_urls( array $post_ids ): array {
 		global $wpdb;
+
+		if ( ! $this->table_exists( 'peepso_videos' ) ) {
+			return array();
+		}
 
 		$post_ids = array_values( array_filter( array_map( 'intval', $post_ids ) ) );
 		if ( array() === $post_ids ) {

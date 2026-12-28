@@ -78,13 +78,16 @@ final class ImportLedger {
 	 * @param string            $source  Source key.
 	 * @param string            $domain  Domain key.
 	 * @param array<string,int> $reasons reason => rows.
+	 * @param bool              $restart The domain is read from its first row again, so what an earlier run noted no longer holds.
 	 */
-	public static function add_skips( string $source, string $domain, array $reasons ): void {
-		if ( array() === $reasons ) {
+	public static function add_skips( string $source, string $domain, array $reasons, bool $restart = false ): void {
+		$skips = self::all_skips();
+		if ( $restart ) {
+			unset( $skips[ $source ][ $domain ] );
+		} elseif ( array() === $reasons ) {
 			return;
 		}
 
-		$skips = self::all_skips();
 		foreach ( $reasons as $reason => $count ) {
 			$count = (int) $count;
 			if ( $count <= 0 ) {
