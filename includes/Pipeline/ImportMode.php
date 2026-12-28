@@ -85,12 +85,23 @@ final class ImportMode {
 	/**
 	 * Run a callback with import mode active, restoring the previous state after.
 	 *
+	 * Every writer goes through here, so this is also where the write is declared a bulk import
+	 * to BuddyNext (SafeguardService::bulk_import(), BuddyNext 1.3.0+): the post, comment and Pro
+	 * anti-flood rate limits stand down for it in a web request too, not only under WP-CLI.
+	 * Banned words, blocked links and duplicate checks still apply.
+	 *
 	 * @param callable $callback Work to run inside import mode.
 	 * @return mixed The callback's return value.
 	 */
 	public static function run( callable $callback ) {
 		$was_active = self::$active;
 		self::activate();
+
+		$bulk = array( '\\BuddyNext\\Moderation\\SafeguardService', 'bulk_import' );
+		if ( is_callable( $bulk ) ) {
+			$inner    = $callback;
+			$callback = static fn() => call_user_func( $bulk, $inner );
+		}
 
 		try {
 			return $callback();
@@ -237,6 +248,9 @@ final class ImportMode {
 		// id-map they simply were not there afterwards. A second pass imported
 		// every one of them, which is what proved the loss was the throttle and
 		// not the data.
+		//
+		// BuddyNext 1.3.0+ also lifts it through the bulk_import() scope run() opens; this
+		// filter (and the buddynext_rate_limit_exempt one below) keeps older BuddyNext covered.
 		$no_comment_throttle = static function ( $limit ) {
 			return self::$active ? 0 : $limit;
 		};
